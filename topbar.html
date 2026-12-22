@@ -1,0 +1,39 @@
+<style>
+#k2top{position:sticky;top:0;z-index:40;font:14px/1.6 "Segoe UI","Malgun Gothic",sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#k2top .k2head{background:#10253e;color:#fff}
+#k2top .k2in{max-width:1320px;margin:auto;padding:10px 4%;min-height:64px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#k2top .k2brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.06em;font-size:15px}
+#k2top .k2brand i{color:#59e3c6;font-size:23px;font-weight:900;letter-spacing:0}
+#k2top .k2badge{font-size:12px;font-weight:650;background:#fff0d8;color:#984308;border-radius:6px;padding:3px 8px;letter-spacing:.04em}
+#k2top .k2right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+#k2top .k2right a{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #3d5673;background:#1a3553;color:#e8f1fb;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+#k2top .k2right a:hover{background:#24476d;border-color:#59e3c6}
+#k2top .k2dot{width:8px;height:8px;border-radius:50%;background:#59e3c6}
+#k2top .k2bar{background:#fff;border-bottom:1px solid #ccd8e4}
+#k2top nav{max-width:1320px;margin:0 auto;padding:0 4%;display:flex;align-items:center;gap:20px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#k2top nav::-webkit-scrollbar{display:none}
+#k2top nav a{flex:0 0 auto;color:#5d6f82;font-size:14px;font-weight:600;padding:12px 2px 9px;border-bottom:3px solid transparent;text-decoration:none}
+#k2top nav a.active{color:#1d5fd1;border-color:#1d5fd1;font-weight:700}
+main>header a[href="/"]{display:none}
+@media(max-width:760px){#k2top .k2brand{font-size:12px}#k2top nav{gap:12px}#k2top nav a{font-size:13px}#k2top .k2right a{font-size:12px;padding:5px 9px;min-height:32px}}
+#k2top .k2in{flex-wrap:nowrap;gap:8px;min-height:56px}#k2top .k2brand{white-space:nowrap;flex:0 0 auto}#k2top .k2right{flex-wrap:nowrap;flex:0 0 auto}#k2top .k2right a{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){#k2top .k2badge{display:none}}
+@media(max-width:520px){#k2top .k2brand{font-size:0;gap:0}#k2top .k2brand i{font-size:23px}#k2top .k2in{min-height:48px;padding-block:7px;gap:6px}#k2top .k2right{gap:6px}#k2top .k2right a{display:inline-block;max-width:150px;line-height:20px;white-space:nowrap}#k2top .k2dot{display:inline-block;margin-right:6px}#k2top nav{gap:14px;padding:0 3%}#k2top nav a{font-size:13px;padding:10px 2px 7px}}
+@media(max-width:520px){#k2top .k2in{padding-inline:3%}#k2top .k2right a{padding-inline:8px}}@media(max-width:380px){#k2top .k2right a:first-child{max-width:112px}}
+@media print{#k2top{display:none}}
+</style>
+<div id="k2top"><div class="k2head"><div class="k2in"><div class="k2brand"><i>K2</i> SMART FACTORY <span class="k2badge">DEV · 가상 데이터</span></div>
+<div class="k2right"><a href="/#rag" data-open="ai" id="k2ai"><span class="k2dot"></span>AI 연결 ▾</a><a href="/#rag" data-open="acc" id="k2acc"><span class="k2dot"></span>접속 ▾</a><a href="/settings" id="k2set" hidden>설정</a></div></div></div>
+<div class="k2bar"><nav id="k2tabs"></nav></div></div>
+<script>
+(function(){
+  var tabs=[["#qr","QR 이력 조회"],["/vision","비전 실시간"],["#product","제품 이력"],["#guide","작업 도우미"],["#rag","로그 도우미"],["#knowledge","약속·오류 근거"],["#photos","비전 사진"],["#errors","보류·오류"],["#sources","원본 파일"],["#db","DB 구조"],["#logs","로그 조회"]]
+  try{var saved=JSON.parse(localStorage.getItem('k2tabs')||'null');if(Array.isArray(saved)&&saved.length>3&&saved.some(function(t){return t[0]==='/vision'}))tabs=saved}catch(e){}
+  var nav=document.getElementById('k2tabs')
+  tabs.forEach(function(t){var a=document.createElement('a');a.href=t[0].charAt(0)==='#'?'/'+t[0]:t[0];a.textContent=t[1];if(t[0]==='/vision')a.className='active';nav.appendChild(a)})
+  var on=nav.querySelector('a.active');if(on)nav.scrollLeft=Math.max(0,on.offsetLeft-(nav.clientWidth-on.offsetWidth)/2)
+  document.querySelectorAll('#k2top [data-open]').forEach(function(a){a.addEventListener('click',function(){try{sessionStorage.setItem('k2open',a.dataset.open)}catch(e){}})})
+  fetch('/api/ai',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(d)document.getElementById('k2ai').lastChild.textContent='AI · '+(d.label||d.provider)+' ▾'}).catch(function(){})
+  fetch('/api/access',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;document.getElementById('k2acc').lastChild.textContent=(d.local?'접속 · 이 PC':d.unlocked?'접속 · 조작 가능':'접속 · 보기만')+' ▾';document.getElementById('k2set').hidden=!d.local}).catch(function(){})
+})()
+</script>

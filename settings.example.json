@@ -1,0 +1,29 @@
+{
+ "team_rag": "D:/path/to/K2-Smart-Factory/tools/db_dev",
+ "hearth": "D:/path/to/hearth",
+ "pg_bin": "D:/path/to/pgsql/bin",
+ "embed_model_dir": "D:/path/to/model-e5",
+ "docs": "D:/path/to/docs",
+ "plc_write": {
+  "ST1": {
+   "host": "192.168.3.10",
+   "port": 0
+  },
+  "ST2": {
+   "host": "192.168.3.30",
+   "port": 0
+  },
+  "ST3": {
+   "host": "192.168.3.40",
+   "port": 0
+  }
+ },
+ "python": "",
+ "db": {
+  "use": "local",
+  "host": "",
+  "port": 5432,
+  "name": "",
+  "user": ""
+ }
+}

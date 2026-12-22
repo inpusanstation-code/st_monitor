@@ -1,0 +1,14 @@
+# 이 PC의 설정과 실행 중 생기는 파일 (올리지 않는다)
+settings.json
+ladder_read/
+ladder_sync.json
+reset_values.json
+reset_base.json
+reset_baseline.json
+reset_ignore.json
+triggers.json
+*.log
+*.jsonl
+trigger_scripts/*.txt
+__pycache__/
+*.py[cod]

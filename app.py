@@ -29,8 +29,8 @@ os.chdir(HEARTH)
 import model_setup  # noqa: E402  (hearth)
 if CFG.get("embed_model_dir"):
     model_setup.MODELS["local_ko"]["dir"] = paths.full(CFG["embed_model_dir"])
-import updater  # noqa: E402
-updater.start_background = lambda: None            # 새 버전 확인으로 밖에 나가지 않는다
+import app_update  # noqa: E402
+app_update.start_background = lambda: None            # 새 버전 확인으로 밖에 나가지 않는다
 import server as hearth_server  # noqa: E402
 import cli_llm  # noqa: E402
 import keystore  # noqa: E402
@@ -627,14 +627,14 @@ def ladder_do(body: dict = Body(default={})):
 
 
 # ---- 업데이트: GitHub 에 새 버전이 있는지 보고, 이 PC 에서 누르면 받는다
-import updater  # noqa: E402
+import app_update  # noqa: E402
 
-updater._hooks["team"] = lambda: paths.full(CFG.get("team_rag", ""))
+app_update._hooks["team"] = lambda: paths.full(CFG.get("team_rag", ""))
 
 
 @app.get("/api/update")
 def update_get(request: Request, force: int = 0):
-    return {**updater.check(force=bool(force)), "local": _local(request)}
+    return {**app_update.check(force=bool(force)), "local": _local(request)}
 
 
 @app.post("/api/update")
@@ -643,11 +643,11 @@ def update_do(request: Request, body: dict = Body(default={})):
         return JSONResponse({"ok": False, "error": "업데이트 받기와 다시 켜기는 앱이 켜져 있는 PC 에서만 할 수 있습니다."}, status_code=403)
     act, out = body.get("action"), {"ok": True, "error": ""}
     if act == "apply":
-        out = updater.apply()
+        out = app_update.apply()
     elif act == "restart":
-        err = updater.restart()
+        err = app_update.restart()
         out = {"ok": not err, "error": err, "restarting": not err}
-    return {**updater.status(), **out, "local": True}
+    return {**app_update.status(), **out, "local": True}
 
 
 # ---- 값 하나 바로 쓰기 (시험용): 전용 포트가 설정된 역의 D·M 주소 하나를 쓰고, 되돌릴 수 있게 이전 값을 남긴다

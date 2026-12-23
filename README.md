@@ -20,7 +20,7 @@ PC에서 켜고, 태블릿은 같은 네트워크에서 브라우저로 접속�
 | 값 하나 바로 쓰기 | `quick_write.py` | 시험용. 주소 하나를 쓰고 되돌릴 수 있게 이전 값을 남긴다 |
 | 래더 동기화 | `ladder_sync.py` | PLC 래더를 읽어(읽기 전용 FTP) 스텝 도식을 다시 만든다. 래더 뷰어의 해독기가 필요하다 |
 | 자동 실행 | `triggers.py`, `trigger_scripts/` | 읽은 값이 조건에 맞는 순간 등록한 Python 파일을 실행한다 (LangGraph) |
-| 업데이트 | `updater.py`, `version.json` | 이 저장소에 새 버전이 올라오면 상단에 알림이 뜨고, 앱이 켜진 PC에서 [업데이트 받기]로 받는다. 이전 파일은 `_update_backup/`에 남긴다 |
+| 업데이트 | `app_update.py`, `version.json` | 이 저장소에 새 버전이 올라오면 상단에 알림이 뜨고, 앱이 켜진 PC에서 [업데이트 받기]로 받는다. 이전 파일은 `_update_backup/`에 남긴다 |
 | 비전 화면 상단 메뉴 | `topbar.html` | 비전 실시간 화면에도 같은 메뉴를 보여 준다 |
 
 ## 설비에 쓰는 것

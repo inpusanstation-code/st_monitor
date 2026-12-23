@@ -146,19 +146,25 @@ def comments(folder):
         return {}
 
 
-def auto_name(s, cm):
-    """래더 조건과 PLC 주석으로 스텝 이름을 만든다. 주석이 없으면 빈 글."""
+def auto_name(s, cm, common=()):
+    """래더 조건과 PLC 주석으로 스텝 이름을 만든다. 켜지기를 기다리는 조건 → 꺼지기를 기다리는 조건 → 켜는 출력 → 다음 스텝 순으로 찾는다.
+    common: 거의 모든 스텝에 붙는 주소(보류 같은 공통 조건). 이름에 쓰지 않는다."""
     nexts = sorted(s.get("next") or [], key=lambda x: (x.get("to") in (90, 91, 97, 98, 99), "추정" in str(x.get("cond", ""))))
-    for x in nexts:
-        for part in str(x.get("cond", "")).split(" · "):
-            m = TOKEN.search(part)
-            if m and cm.get(m.group(0)) and " OFF" not in part and "≠" not in part:
-                c = cm[m.group(0)]
-                return (f"{c} 시간이 지나기를 기다림" if m.group(1) == "T" else f"{c} 기다림") + f" ({m.group(0)})"
+    parts = [(part, TOKEN.search(part)) for x in nexts for part in str(x.get("cond", "")).split(" · ")]
+    parts = [(part, m) for part, m in parts if m and cm.get(m.group(0)) and m.group(0) not in common]
+    for part, m in parts:
+        if " OFF" not in part and "≠" not in part:
+            c = cm[m.group(0)]
+            return (f"{c} 시간이 지나기를 기다림" if m.group(1) == "T" else f"{c} 기다림") + f" ({m.group(0)})"
+    for part, m in parts:
+        if " OFF" in part:
+            return f"{cm[m.group(0)]} 신호가 꺼지기를 기다림 ({m.group(0)})"
     for o in s.get("outs") or []:
         m = TOKEN.search(o)
         if m and cm.get(m.group(0)):
             return f"{cm[m.group(0)]} {o.split()[-1]} ({m.group(0)})"
+    if nexts:
+        return f"스텝 {nexts[0].get('to')}(으)로 넘어가기 전 단계"
     return ""
 
 
@@ -166,8 +172,14 @@ def _fill(entry):
     """스텝마다 자동 이름을 붙이고, 조건·출력에 나오는 주소의 주석을 모아 둔다."""
     cm = comments(entry.get("folder") or "")
     used = {}
-    for s in entry.get("steps") or []:
-        s["auto"] = auto_name(s, cm)
+    steps = entry.get("steps") or []
+    seen = {}
+    for s in steps:
+        for d in {m.group(0) for x in s.get("next") or [] for m in TOKEN.finditer(str(x.get("cond", "")))}:
+            seen[d] = seen.get(d, 0) + 1
+    common = {d for d, n in seen.items() if len(steps) >= 6 and n * 2 > len(steps)}
+    for s in steps:
+        s["auto"] = auto_name(s, cm, common)
         for text in [x.get("cond", "") for x in s.get("next") or []] + list(s.get("outs") or []):
             for m in TOKEN.finditer(str(text)):
                 if m.group(0) in cm:

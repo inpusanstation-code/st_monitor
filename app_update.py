@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -82,7 +83,7 @@ def check(force=False):
     if force or time.time() - _state["at"] > CHECK_EVERY_S:
         _state["at"] = time.time()
         try:
-            d = json.loads(_get(VERSION_URL, 20000).decode("utf-8"))
+            d = json.loads(_get(VERSION_URL + ("" if BASE else "?t=%d" % time.time()), 20000).decode("utf-8"))      # 주소를 매번 달리해 오래된 사본을 받지 않는다
             _state.update(remote=d if isinstance(d, dict) else None, error="" if isinstance(d, dict) else "버전 정보 형식이 다릅니다.")
         except Exception as e:      # 인터넷이 안 되면 조용히 넘어간다
             _state.update(remote=None, error=f"GitHub 를 확인하지 못했습니다 ({type(e).__name__}). 인터넷 연결을 확인하세요.")
@@ -169,11 +170,22 @@ def apply():
 
 
 def restart():
-    """앱을 껐다 켠다 (끄기.bat → 켜기.bat). 따로 떨어진 창에서 돌아서 이 프로그램이 꺼져도 이어진다."""
-    stop, start = next(HERE.glob("stop.py"), None), next(HERE.glob("start.py"), None)
-    if not stop or not start:
+    """앱을 껐다 켠다 (stop.py → start.py). 따로 떨어진 프로그램으로 돌려서 이 앱이 꺼져도 이어진다."""
+    if not (HERE / "stop.py").is_file() or not (HERE / "start.py").is_file():
         return "켜기·끄기 파일을 찾지 못했습니다."
-    cmd = f'ping -n 2 127.0.0.1 >nul & python -B "{stop}" & ping -n 3 127.0.0.1 >nul & python -B "{start}"'
-    subprocess.Popen(["cmd.exe", "/c", cmd], cwd=str(HERE), env={**os.environ, "K2_NO_BROWSER": "1"},
-                     creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0), close_fds=True)
+    subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), "--restart"], cwd=str(HERE), env={**os.environ, "K2_NO_BROWSER": "1"},
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                     creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0))
     return ""
+
+
+if __name__ == "__main__" and "--restart" in sys.argv:      # 끄기가 app.py·start.py 만 끄므로 이 도우미는 살아남는다
+    log = HERE / "restart.log"
+    time.sleep(2)
+    with log.open("w", encoding="utf-8") as f:
+        for name in ("stop.py", "start.py"):
+            r = subprocess.run([sys.executable, "-B", str(HERE / name)], cwd=str(HERE), stdin=subprocess.DEVNULL, stdout=f, stderr=f,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            f.write(f"{name} -> {r.returncode}\n")
+            f.flush()
+            time.sleep(3)

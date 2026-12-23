@@ -12,3 +12,6 @@ triggers.json
 trigger_scripts/*.txt
 __pycache__/
 *.py[cod]
+_update_backup/
+trigger_cause_map.json
+start.pid

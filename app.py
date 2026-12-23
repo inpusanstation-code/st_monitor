@@ -562,7 +562,8 @@ def triggers_get():
 
 
 @app.post("/api/triggers")
-def triggers_set(body: dict = Body(...)):
+def triggers_set(request: Request, body: dict = Body(...)):
+    who = request.client.host if request.client else ""
     act, items, err = body.get("action"), triggers.load(), ""
     one = next((x for x in items if x.get("id") == body.get("id")), None)
     if act == "add":
@@ -575,10 +576,17 @@ def triggers_set(body: dict = Body(...)):
         one["on"] = not one.get("on")
     elif act == "delete" and one:
         items.remove(one)
-    elif act == "test" and one:
-        row = triggers.run_script(one, "조건과 상관없이 지금 한 번", triggers.read_values(), test=True)
-        with triggers.LOG.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    elif act == "test" and one:          # 조건과 상관없이 조치 그래프를 한 번 돌린다 (승인이 걸려 있으면 승인 대기까지)
+        triggers.fire(one, "조건과 상관없이 지금 한 번", triggers.read_values(), test=True)
+        import time
+        time.sleep(1.2)
+    elif act in ("approve", "reject"):
+        err = triggers.decide(str(body.get("id")), act == "approve", who)
+        if not err:
+            import time
+            time.sleep(1.2)
+    elif act == "cause":
+        err = triggers.set_cause(str(body.get("cause")), str(body.get("script") or ""))
     else:
         err = "모르는 동작이거나 없는 트리거입니다."
     if not err and act in ("add", "toggle", "delete"):
@@ -598,16 +606,48 @@ except (OSError, ValueError):
     pass
 
 
+if any("auto" not in s for v in ladder_sync.load().values() if isinstance(v, dict) for s in (v.get("steps") or []) if isinstance(s, dict)):
+    ladder_sync.refresh_names()        # 예전에 동기화해 둔 것에도 자동 이름을 붙인다
+
+
 @app.get("/api/ladder")
 def ladder_get():
     return ladder_sync.status()
 
 
 @app.post("/api/ladder")
-def ladder_do():
+def ladder_do(body: dict = Body(default={})):
+    if body.get("action") == "name":
+        err = ladder_sync.rename(str(body.get("key")), body.get("step"), body.get("name"))
+        line_state._cache["value"] = None
+        return {"ok": not err, "error": err}
     out = ladder_sync.sync()
     line_state._cache["value"] = None       # 다음 현황판 읽기에 바로 반영
     return out
+
+
+# ---- 업데이트: GitHub 에 새 버전이 있는지 보고, 이 PC 에서 누르면 받는다
+import updater  # noqa: E402
+
+updater._hooks["team"] = lambda: paths.full(CFG.get("team_rag", ""))
+
+
+@app.get("/api/update")
+def update_get(request: Request, force: int = 0):
+    return {**updater.check(force=bool(force)), "local": _local(request)}
+
+
+@app.post("/api/update")
+def update_do(request: Request, body: dict = Body(default={})):
+    if not _local(request):
+        return JSONResponse({"ok": False, "error": "업데이트 받기와 다시 켜기는 앱이 켜져 있는 PC 에서만 할 수 있습니다."}, status_code=403)
+    act, out = body.get("action"), {"ok": True, "error": ""}
+    if act == "apply":
+        out = updater.apply()
+    elif act == "restart":
+        err = updater.restart()
+        out = {"ok": not err, "error": err, "restarting": not err}
+    return {**updater.status(), **out, "local": True}
 
 
 # ---- 값 하나 바로 쓰기 (시험용): 전용 포트가 설정된 역의 D·M 주소 하나를 쓰고, 되돌릴 수 있게 이전 값을 남긴다

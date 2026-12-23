@@ -120,6 +120,91 @@ def read_plc(plc):
     return json.loads(m.group(1))
 
 
+DEV = {0x90: ("M", 10), 0x9C: ("X", 16), 0x9D: ("Y", 16), 0xA8: ("D", 10), 0xC2: ("T", 10), 0xC5: ("C", 10), 0x92: ("L", 10), 0x93: ("F", 10), 0xA0: ("B", 16), 0xB4: ("W", 16)}
+TOKEN = re.compile(r"\b([MXYDTCLFBW])([0-9A-F]+)\b")
+
+
+def comments(folder):
+    """PLC 에서 받은 COMMENT.QCD(디바이스 주석)를 읽는다. → {"M3152": "JOB 완료", ...}. 못 읽으면 빈 dict."""
+    try:
+        b = (Path(folder) / "COMMENT.QCD").read_bytes()
+        n = int.from_bytes(b[72:74], "little")
+        out = {}
+        for i in range(n):
+            e = b[74 + i * 10: 84 + i * 10]
+            code, start, cnt, idx = int.from_bytes(e[0:2], "little"), int.from_bytes(e[2:6], "little"), int.from_bytes(e[6:8], "little"), int.from_bytes(e[8:10], "little")
+            if code not in DEV:
+                continue
+            letter, base = DEV[code]
+            for k in range(cnt):
+                raw = b[84 + n * 10 - 2 + (idx + k) * 40: 84 + n * 10 - 2 + (idx + k + 1) * 40]
+                text = " ".join(raw.decode("cp949", "replace").split())
+                if len(raw) == 40 and text and "\ufffd" not in text:
+                    out[letter + (format(start + k, "X") if base == 16 else str(start + k))] = text
+        return out
+    except Exception:
+        return {}
+
+
+def auto_name(s, cm):
+    """래더 조건과 PLC 주석으로 스텝 이름을 만든다. 주석이 없으면 빈 글."""
+    nexts = sorted(s.get("next") or [], key=lambda x: (x.get("to") in (90, 91, 97, 98, 99), "추정" in str(x.get("cond", ""))))
+    for x in nexts:
+        for part in str(x.get("cond", "")).split(" · "):
+            m = TOKEN.search(part)
+            if m and cm.get(m.group(0)) and " OFF" not in part and "≠" not in part:
+                c = cm[m.group(0)]
+                return (f"{c} 시간이 지나기를 기다림" if m.group(1) == "T" else f"{c} 기다림") + f" ({m.group(0)})"
+    for o in s.get("outs") or []:
+        m = TOKEN.search(o)
+        if m and cm.get(m.group(0)):
+            return f"{cm[m.group(0)]} {o.split()[-1]} ({m.group(0)})"
+    return ""
+
+
+def _fill(entry):
+    """스텝마다 자동 이름을 붙이고, 조건·출력에 나오는 주소의 주석을 모아 둔다."""
+    cm = comments(entry.get("folder") or "")
+    used = {}
+    for s in entry.get("steps") or []:
+        s["auto"] = auto_name(s, cm)
+        for text in [x.get("cond", "") for x in s.get("next") or []] + list(s.get("outs") or []):
+            for m in TOKEN.finditer(str(text)):
+                if m.group(0) in cm:
+                    used[m.group(0)] = cm[m.group(0)]
+    entry["comments"] = used
+    entry["comment_count"] = len(cm)
+    return entry
+
+
+def refresh_names():
+    """PLC 를 다시 읽지 않고, 지난번 받아 둔 파일로 자동 이름만 다시 만든다."""
+    d = load()
+    for key in STATIONS:
+        if isinstance(d.get(key), dict):
+            _fill(d[key])
+    OUT.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return d
+
+
+def rename(key, step, name):
+    """사람이 붙이는 스텝 이름. 빈 글이면 지운다. 다시 동기화해도 남는다. → 오류 글"""
+    d = load()
+    name = " ".join(str(name or "").split())[:60]
+    try:
+        step = int(step)
+    except (TypeError, ValueError):
+        return "스텝 번호가 숫자가 아닙니다."
+    if key not in STATIONS:
+        return "모르는 역입니다."
+    names = d.setdefault("names", {}).setdefault(key, {})
+    names.pop(str(step), None)
+    if name:
+        names[str(step)] = name
+    OUT.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return ""
+
+
 def load():
     try:
         d = json.loads(OUT.read_text(encoding="utf-8"))
@@ -147,6 +232,7 @@ def sync(keys=("st2", "st3"), reader=read_plc):
                 data[key] = {"plc": st["plc"], "addr": st["addr"], "at": r.get("at") or time.strftime("%Y-%m-%d %H:%M:%S"), "source": r.get("source") or "", "folder": r["folder"],
                              "programs": used, "problems": r.get("problems") or {},
                              "steps": [{"step": n, "next": found[n]["next"], "outs": found[n]["outs"]} for n in sorted(found)]}
+                _fill(data[key])
                 report.append({"key": key, "plc": st["plc"], "ok": True, "at": data[key]["at"], "steps": len(new),
                                "added": sorted(new - old) if old else [], "removed": sorted(old - new), "first": not old,
                                "problems": data[key]["problems"]})
